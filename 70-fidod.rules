@@ -1,3 +1,4 @@
+# /etc/udev/rules.d/70-fidod.rules
 # Let the logged-in user open /dev/uhid and the virtual key's hidraw node (no sudo needed).
 KERNEL=="uhid", SUBSYSTEM=="misc", TAG+="uaccess"
 SUBSYSTEM=="hidraw", KERNELS=="0003:1209:F1D0.*", TAG+="uaccess"

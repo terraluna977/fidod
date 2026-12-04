@@ -25,6 +25,7 @@ static const char CHECK[] = "fidod-vault-v1";
 
 static char g_root[512];
 static unsigned char *vkey;
+extern char g_pass[256];
 
 /* ---------- small helpers ---------- */
 static void be32w(uint8_t *p, uint32_t v) { p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = (uint8_t)v; }
@@ -96,7 +97,12 @@ static int vault_unlock(const char *path) {
     uint32_t ops = be32r(v + 8), mem = be32r(v + 12);
     for (int tries = 0; tries < 3; tries++) {
         char pw[256];
-        if (read_pass("Vault passphrase: ", pw, sizeof pw)) return -1;
+        if ( g_pass[0] != '\0') {
+            strncpy(pw, g_pass, sizeof pw);
+            sodium_memzero(g_pass, sizeof g_pass); /* so if it fails, the cmdline pass will be ignored */
+        }
+        else if (read_pass("Vault passphrase: ", pw, sizeof pw)) return -1;
+
         if (derive(pw, v + 16, ops, mem, vkey)) { fprintf(stderr, "key derivation failed\n"); return -1; }
         sodium_memzero(pw, sizeof pw);
         uint8_t out[CHECKLEN + 1]; unsigned long long ol;

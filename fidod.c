@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include "ctap2.h"
 #include "cred.h"
+#include <sodium.h>
 
 #define PKT 64
 #define MAXMSG 7609
@@ -26,6 +27,7 @@ static const uint8_t rdesc[] = {
 static int ufd = -1;
 static volatile sig_atomic_t quit;
 static uint32_t cur_cid, next_cid = 1;
+char g_pass[256];
 
 /* ---------- debug output (-v / -vv) ---------- */
 int g_verbose;
@@ -161,15 +163,17 @@ static void on_sig(int s) { (void)s; quit = 1; }
 int main(int argc, char **argv) {
     char dir[512]; const char *home = getenv("HOME");
     snprintf(dir, sizeof dir, "%s/.fido", home ? home : ".");
-    for (int o; (o = getopt(argc, argv, "d:vt:")) != -1; ) {
+    sodium_memzero(g_pass, sizeof g_pass);
+    for (int o; (o = getopt(argc, argv, "d:p:vt:")) != -1; ) {
         if (o == 'd') snprintf(dir, sizeof dir, "%s", optarg);
+        else if (o == 'p') snprintf(g_pass, sizeof g_pass, "%s", optarg);
         else if (o == 'v') g_verbose++;
         else if (o == 't') {
             char *end; long v = strtol(optarg, &end, 10);
             if (*optarg == 0 || *end || v < 0) { fprintf(stderr, "-t needs seconds >= 0 (0 = until exit)\n"); return 2; }
             g_approve_secs = v;
         }
-        else { fprintf(stderr, "usage: %s [-v|-vv] [-t seconds] [-d keydir]\n", argv[0]); return 2; }
+        else { fprintf(stderr, "usage: %s [-v|-vv] [-t seconds] [-d keydir] [-p vault_pass]\n", argv[0]); return 2; }
     }
     if (store_open(dir)) return 1;                       /* passphrase prompt happens here */
     if (g_approve_secs == 0) fprintf(stderr, "[fidod] sign-ins are remembered per site until fidod exits (-t 0)\n");
