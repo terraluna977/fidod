@@ -17,19 +17,24 @@ as an argument on cmdline.
 Here are couple examples of the command line:
 
 #supply vault pass on stdin, use zenity to get user approval, the approval valid 300s
+
 echo mypass | ./fidod -u zenity -t 300 -P -
 
 #the vault pass is read from a file, the user interaction via terminal
+
 ./fidod -P ~/.config/fidod/pass 
 
 #vault password on cmdline, least secure, really for testing only
+
 ./fidod -p mypass
 
 #add -v or -vv to get more debug data, no options specified, user will be prompted vie zenity dialog boxes
+
 ./fidod -u zenity -v
 
 
 To build:
+
 make
 
 Needs libsodium-dev, libcrypto-dev (libssl-dev)
@@ -45,6 +50,10 @@ The sample fidod.service file is to start fidod on boot, so it is ready to answe
 The vault pass file for security needs to be 0600 - accesible by owner only.
 
 Optionally to avoid portability problems, you can staticly link libsodium.a, e.g.
+
 cc -O2 -Wall -Wextra -D_GNU_SOURCE -o fidod fidod.c ctap2.c prompt.c store.c \
   -lcrypto  /usr/lib/x86_64-linux-gnu/libsodium.a
+
+Zenity is not strictly required, It is needed if fidod is to be run unattended on startup, 
+because it allows to communicate with the user.
 
