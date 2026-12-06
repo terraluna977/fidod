@@ -13,6 +13,7 @@
 #include <openssl/evp.h>
 #include <sodium.h>
 #include "cred.h"
+#include "ctap2.h"
 
 #define NPUB crypto_aead_xchacha20poly1305_ietf_NPUBBYTES
 #define ABYT crypto_aead_xchacha20poly1305_ietf_ABYTES
@@ -56,6 +57,7 @@ static ssize_t read_file(const char *path, uint8_t *buf, size_t cap) {
     return n;
 }
 static int read_pass(const char *prompt, char *buf, size_t cap) {
+    if (g_ui_zenity) return prompt_password(prompt, buf, cap);
     struct termios old, nw; int tty = isatty(0);
     fputs(prompt, stderr); fflush(stderr);
     if (tty) { tcgetattr(0, &old); nw = old; nw.c_lflag &= ~(tcflag_t)ECHO; tcsetattr(0, TCSAFLUSH, &nw); }
@@ -76,8 +78,12 @@ static int derive(const char *pw, const uint8_t *salt, uint32_t ops, uint32_t me
 static int vault_create(const char *path) {
     char p1[256], p2[256];
     fprintf(stderr, "[fidod] no vault found: creating a new one in %s\n", g_root);
-    if (read_pass("New vault passphrase: ", p1, sizeof p1) || !p1[0]) { fprintf(stderr, "empty passphrase\n"); return -1; }
-    if (read_pass("Repeat passphrase:     ", p2, sizeof p2) || strcmp(p1, p2)) { fprintf(stderr, "passphrases differ\n"); return -1; }
+    if (g_pass[0]) {                               /* -p / -P given: use it for the new vault */
+        snprintf(p1, sizeof p1, "%s", g_pass); sodium_memzero(g_pass, sizeof g_pass);
+    } else {
+        if (read_pass("New vault passphrase: ", p1, sizeof p1) || !p1[0]) { fprintf(stderr, "empty passphrase\n"); return -1; }
+        if (read_pass("Repeat passphrase:     ", p2, sizeof p2) || strcmp(p1, p2)) { fprintf(stderr, "passphrases differ\n"); return -1; }
+    }
     uint8_t v[VAULTLEN], *salt = v + 16, *nonce = v + 32;
     uint32_t ops = crypto_pwhash_OPSLIMIT_MODERATE, mem = crypto_pwhash_MEMLIMIT_MODERATE;
     memcpy(v, VMAGIC, 8); be32w(v + 8, ops); be32w(v + 12, mem);
@@ -211,7 +217,6 @@ int store_open(const char *dir) {
             uint8_t rph[32]; size_t bl;
             if (strlen(e->d_name) != 64 ||
                 sodium_hex2bin(rph, 32, e->d_name, 64, NULL, &bl, NULL) || bl != 32) continue;
-                //sodium_hex2bin(rph, 32, e->d_name, 64, NULL, &bl, NULL, NULL) || bl != 32) continue;
             char sub[800]; snprintf(sub, sizeof sub, "%s/%s", cdir, e->d_name);
             DIR *d2 = opendir(sub); if (!d2) continue;
             struct dirent *f;

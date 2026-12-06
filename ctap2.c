@@ -13,7 +13,7 @@
 enum {
     ST_OK = 0x00, ST_INVALID_CMD = 0x01, ST_INVALID_CBOR = 0x12, ST_MISSING_PARAM = 0x14,
     ST_EXCLUDED = 0x19, ST_UNSUPPORTED_ALG = 0x26, ST_STORE_FULL = 0x28, ST_DENIED = 0x27,
-    ST_NO_CRED = 0x2E, ST_NOT_ALLOWED = 0x30, ST_OTHER = 0x7F
+    ST_CANCEL = 0x2D, ST_NO_CRED = 0x2E, ST_NOT_ALLOWED = 0x30, ST_OTHER = 0x7F
 };
 
 /* make up your own: `uuidgen` and paste the bytes */
@@ -149,7 +149,9 @@ static int make_credential(rbuf *r, wbuf *w, tick_fn tick, void *ctx) {
 
     char msg[300];
     snprintf(msg, sizeof msg, "REGISTER a new passkey for '%s' (user '%s')?", rp, uname);
-    if (!prompt_confirm(msg, tick, ctx)) return ST_DENIED;
+    { int pr = prompt_confirm(msg, tick, ctx);
+      if (pr < 0) return ST_CANCEL;
+      if (!pr) return ST_DENIED; }
 
     struct cred *c = &creds[slot];
     memset(c, 0, sizeof *c);
@@ -302,7 +304,9 @@ static int get_assertion(rbuf *r, wbuf *w, tick_fn tick, void *ctx) {
         char msg[300];
         snprintf(msg, sizeof msg, "SIGN IN to '%s' as '%s'%s?", rp, creds[pend.idx[0]].uname,
                  pend.n > 1 ? " (and other matching accounts)" : "");
-        if (!prompt_confirm(msg, tick, ctx)) { pend.n = 0; return ST_DENIED; }
+        int pr = prompt_confirm(msg, tick, ctx);
+        if (pr < 0) { pend.n = 0; return ST_CANCEL; }
+        if (!pr) { pend.n = 0; return ST_DENIED; }
         approval_record(h);
     }
 
